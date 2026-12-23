@@ -607,8 +607,8 @@ function drawSleigh(F, t, u) {
 /* ───────────── The tower: every zoom level is redrawn, so pixels stay the same size ───────────── */
 const half = y => 2 + 10.5 * Math.sin(Math.min(1, y / 100 * 1.25 + 0.08) * Math.PI * 0.62), lean = y => (1 - y / 100) * 3;
 const ROOM = { y: 37.2, h: 1.5 }; ROOM.x = lean(37.2);
-function drawTower(l, t) {
-  const F = S.F, w = ROOM.h * W / H, z0 = Math.min(H / 116, W / 46), z1 = H / ROOM.h * 1.03, u = ease((l - 1.4) / 6.6), z = z0 * (z1 / z0) ** u, f = clamp((1 / z - 1 / z1) / (1 / z0 - 1 / z1), 0, 1), fx = ROOM.x + (1.5 - ROOM.x) * f, fy = ROOM.y + (52 - ROOM.y) * f, zb = z0 * (z / z0) ** 0.3;
+function drawTower(l, t, dt) {
+  const F = S.F, w = ROOM.h * W / H, z0 = Math.min(H / 116, W / 46), z1 = H / ROOM.h, u = ease((l - 1.4) / 6.6), z = z0 * (z1 / z0) ** u, f = clamp((1 / z - 1 / z1) / (1 / z0 - 1 / z1), 0, 1), fx = ROOM.x + (1.5 - ROOM.x) * f, fy = ROOM.y + (52 - ROOM.y) * f, zb = z0 * (z / z0) ** 0.3;
   const c = Object.fromEntries(Object.entries({ far: '#3d2454', near: '#2c1a44', dim: '#c98a5a', lit: '#ffd27a', pale: '#ffe9b0', a: '#8cc9f2', b: '#4f86c0', d: '#335c94', band: '#d4f0ff', night: '#27457a', pad: '#e8f0ff', pad2: '#7d93bd', gold: '#ffd76a', lm: '#5b4b86' }).map(([k, v]) => [k, rgb(v)]));
   for (let py = 0; py < H; py++) {
     const Y = (py - H / 2) / z + fy, hw = half(Math.max(0, Y)), mid = lean(Y), Yb = (py - H / 2) / zb + 52, fh = 1.9 * Math.max(1, Math.ceil(4 / (1.9 * z))), cw = 2.6 * Math.max(1, Math.ceil(4 / (2.6 * z))), floor = Math.floor(Y / fh), fr = Y / fh - floor, bandOn = (Y - floor * fh) * z < Math.max(1, (z > 6 ? 0.19 : 0.4) * z), i0 = py * W;
@@ -635,43 +635,15 @@ function drawTower(l, t) {
   F.ox = 0; F.oy = 0; if (Math.sin(t * 4) > 0 && z < 20) glow(F, Math.round((lean(31) + half(31) + 10.5 - fx) * z + W / 2), Math.round((30 - fy) * z + H / 2), 6, '#ff6a6a', 1);
   const ww = w * z, wh = ROOM.h * z, wx = Math.round((ROOM.x - w / 2 - fx) * z + W / 2), wy = Math.round((ROOM.y - ROOM.h / 2 - fy) * z + H / 2);
   if (ww < 24) glow(F, Math.round(wx + ww / 2), Math.round(wy + wh / 2), 7 + Math.round(ww / 2), '#ffe9b0', 0.8);
+  if (ww > 6) { drawScenery(); drawFlakes(dt, 'snow', false); S.room.getContext('2d').drawImage(canvas, 0, 0); }   // the wish scene, seen through the window
   flush();
-  if (ww > 6) { drawDinner(t); ctx.fillStyle = '#fff4dc'; const q = Math.max(1, Math.round(ww / 60)); ctx.fillRect(wx - q, wy - q, Math.round(ww) + 2 * q, Math.round(wh) + 2 * q); ctx.imageSmoothingEnabled = false; ctx.drawImage(S.room, wx, wy, Math.round(ww), Math.round(wh)); }
+  if (ww > 6) { ctx.fillStyle = '#fff4dc'; const q = Math.max(1, Math.round(ww / 60)); ctx.fillRect(wx - q, wy - q, Math.round(ww) + 2 * q, Math.round(wh) + 2 * q); ctx.imageSmoothingEnabled = ww < W * 0.6; ctx.drawImage(S.room, wx, wy, Math.round(ww), Math.round(wh)); ctx.imageSmoothingEnabled = false; }
 }
-function buildDinner() {
-  const k = W >= 220 ? 2 : 1, w = Math.ceil(W / k), h = Math.ceil(H / k); S.room = layer(w, h); const c = S.roomBack = layer(w, h), g = c.getContext('2d'), r = rng(12), fl = h > 160 ? Math.round(h * 0.68) : h - 10;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) dot(g, x, y, y >= fl ? ((x >> 3) + (y >> 1)) & 1 ? '#5a2f30' : '#6d3a36' : pickDither(['#321627', '#48202f', '#5f2c36', '#7a3d3c'], y / fl, x, y));
-  // City through the far windows
-  const top = 15, bot = fl - 13;
-  for (let x = 5; x < w - 5; x++) for (let y = top; y < bot; y++) { const q = (x - 5) % 31; if (q > 27) continue; dot(g, x, y, q === 0 || q === 27 || y === top || y === bot - 1 ? '#c98a4a' : pickDither(['#120e2e', '#251746', '#46265e', '#7c3d64'], (y - top) / (bot - top), x, y)); }
-  for (let x = 6; x < w - 6; x += 5) { const n = 5 + r() * (bot - top) * 0.4; for (let j = 0; j < n; j++) for (let i = 0; i < 5; i++) { const q = (x + i - 5) % 31; if (q > 0 && q < 27) dot(g, x + i, bot - 2 - j, i % 2 && j % 3 === 1 && r() < 0.6 ? '#ffcf80' : '#1a1236'); } }
-  dot(g, 0, fl - 1, '#c98a4a', w, 1);
-  const cx = w >> 1, tree = (x, n) => { for (let i = 0; i < n; i++) { const q = Math.round(1 + i * 0.32 + (i % 7) * 0.4); for (let a = -q; a <= q; a++) dot(g, x + a, fl - 4 - n + i, a / q < 0.2 - dither(a + 32, i) * 0.5 ? '#3b8f66' : '#1f6350'); } dot(g, x - 1, fl - 4, '#573628', 3, 4); sprite(g, ['..y..', 'yyyyy', '.yyy.', '.y.y.'], x - 2, fl - 8 - n, PAL); };
-  S.roomTrees = w > 118 ? [cx - 56, cx + 56] : []; S.roomTrees.forEach(x => tree(x, 38));
-  if (h > 160) {                                                       // tall screens: a rug and presents in the foreground
-    for (let y = -13; y <= 13; y++) for (let x = -52; x <= 52; x++) { const q = Math.hypot(x / 52, y / 13); if (q < 1) dot(g, cx + x, fl + 16 + y, q > 0.92 || (q > 0.72 && q < 0.8) ? '#ffd99a' : '#a3243d'); }
-    [[-44, 52, 18, 14, '#35598f', '#ffd76a'], [-24, 58, 13, 10, '#3b8f66', '#fff4dc'], [20, 50, 20, 17, '#d8404c', '#ffe3b0'], [42, 58, 12, 9, '#e8a83c', '#d8404c']].forEach(([x, y, a, b, q, m]) => { dot(g, cx + x, fl + y - b, q, a, b); dot(g, cx + x, fl + y - b, mul(q, 1.2), a, 3); dot(g, cx + x + (a >> 1) - 1, fl + y - b, m, 2, b); dot(g, cx + x + (a >> 1) - 4, fl + y - b - 2, m, 3, 2); dot(g, cx + x + (a >> 1) + 1, fl + y - b - 2, m, 3, 2); });
-  } S.roomInfo = { w, h, fl, cx };
-}
-function drawDinner(t) {
-  const { w, h, fl, cx } = S.roomInfo, g = S.room.getContext('2d'); g.drawImage(S.roomBack, 0, 0);
-  const lights = ['#ffd76a', '#ff5d62', '#9fe0ff', '#8df0b0'];
-  for (let x = 0; x < w; x++) { const y = 6 + Math.round(Math.sin((x % 36) / 36 * Math.PI) * 5); dot(g, x, y, '#1f6350', 1, 2); if (x % 5 === 0) dot(g, x, y + 2, Math.sin(t * 2 + x) > -0.3 ? lights[x / 5 % 4] : '#5a4030'); }
-  S.roomTrees.forEach((x, k) => { for (let i = 0; i < 16; i++) { const y = 6 + i * 2, q = y * 0.32; if (Math.sin(t * 2 + i * 2 + k) > -0.2) dot(g, Math.round(x + Math.sin(i * 2.4) * q), fl - 42 + y, lights[i % 4]); } });
-  dot(g, cx, 0, '#2a1420', 1, Math.max(8, fl - 62)); const ly = Math.max(8, fl - 62); sprite(g, ['..yyy..', '.yyyyy.', 'yyyyyyy', '..hhh..'], cx - 3, ly, PAL);
-  for (let j = 0; j < 40; j++) for (let i = -j; i <= j; i++) if ((1 - j / 40) * 0.35 > dither(i + 64, j)) { g.globalAlpha = 0.25; dot(g, cx + i, ly + 4 + j, '#ffe3a0'); } g.globalAlpha = 1;
-  for (const [x, dir] of [[cx - 30, 1], [cx + 28, -1]]) { dot(g, x, fl - 26, '#8a5a3c', 2, 26); dot(g, dir > 0 ? x : x - 12, fl - 8, '#8a5a3c', 14, 2); dot(g, x + dir * 12, fl - 7, '#8a5a3c', 1, 7); }
-  // Table
-  dot(g, cx - 14, fl - 15, '#fff6ea', 28, 2); for (let x = -13; x < 13; x++) dot(g, cx + x, fl - 13, x % 5 === 0 ? '#d9c4c0' : '#f0e0da', 1, 9 + (x & 2 ? 1 : 0)); dot(g, cx - 13, fl - 11, '#d8404c', 26, 1);
-  dot(g, cx - 1, fl - 21, '#fff4dc', 2, 6); dot(g, cx - 1, fl - 23 - (Math.sin(t * 13) > 0 ? 1 : 0), '#ffb040', 2, 2); dot(g, cx, fl - 23, '#fffaf0');
-  for (const x of [cx - 8, cx + 6]) { dot(g, x, fl - 20, '#e9f4ff', 3, 1); dot(g, x, fl - 19, '#a82a4c', 3, 2); dot(g, x + 1, fl - 17, '#e9f4ff', 1, 2); } dot(g, cx - 13, fl - 16, '#e9f4ff', 5, 1); dot(g, cx + 9, fl - 16, '#e9f4ff', 5, 1); dot(g, cx + 3, fl - 20, '#3b8f66', 1, 5); dot(g, cx + 2, fl - 22, '#ff5d72', 3, 2);
-}
-
 /* ───────────── The last picture: a cold clear night and a warm little house ───────────── */
 function buildFinale() {
-  const c = S.dawn = layer(W, H), g = c.getContext('2d'), r = rng(31), tall = W < 185, ramp = ['#050a1e', '#0a1330', '#122047', '#1b3060', '#29477e', '#3f649e', '#6288bb', '#8fb0d6', '#bfd6ec', '#e4f0fa'];
+  const c = S.dawn = layer(W, H), g = c.getContext('2d'), r = rng(31), tall = S.tall, ramp = ['#050a1e', '#0a1330', '#122047', '#1b3060', '#29477e', '#3f649e', '#6288bb', '#8fb0d6', '#bfd6ec', '#e4f0fa'];
   for (let y = 0; y < H; y++) { const v = (y / H) ** 1.35 * (ramp.length - 1); for (let x = 0; x < W; x++) dot(g, x, y, ramp[Math.min(ramp.length - 1, Math.floor(v) + (v % 1 > dither(x, y) ? 1 : 0))]); }
-  const gy = H - (tall ? 46 : 19), base = gy + 6, cx = W >> 1, top = x => Math.round(gy + Math.sin(x * 0.05 + 1) * 1.5);
+  const base = S.base, gy = base - 6, cx = W >> 1, top = x => Math.round(gy + Math.sin(x * 0.05 + 1) * 1.5);
   // Far hills and forest
   for (let x = 0; x < W; x++) { const m = Math.round(gy - 17 - Math.sin(x * 0.03 + 2) * 7 - Math.sin(x * 0.071) * 3); for (let y = m; y < H; y++) dot(g, x, y, y - m < 7 && 1 - (y - m) / 7 > dither(x, y) ? '#c4d8ee' : '#5577ab'); }
   const pine = (x, y, h, dark, snow) => { for (let i = 0; i < h; i++) { const q = Math.floor(i * 0.22 + (i % 4) * 0.6); dot(g, x - q, y - h + i, dark, q * 2 + 1, 1); if (snow && i % 4 === 3) dot(g, x - q, y - h + i, snow, Math.max(1, q + 1), 1); } };
@@ -682,7 +654,7 @@ function buildFinale() {
     const warm = Math.max(1 - Math.hypot((x - hx - 24) / 36, (y - base - 3) / 9), 1 - Math.hypot((x - tx) / 26, (y - base - 1) / 7));
     dot(g, x, y, warm * 0.6 > dither(x + 1, y + 2) ? '#ffe6bd' : (y - top(x)) / (tall ? 60 : 26) > dither(x, y) ? '#a3bce0' : '#e6effa');
   }
-  for (const [x, h] of tall ? [[4, 24], [W - 3, 28]] : [[cx - 134, 34], [cx - 122, 24], [cx + 98, 26], [cx + 112, 36], [cx + 130, 28], [cx - 150, 30], [cx + 150, 34]]) pine(x, base - 2, h, '#17405a', '#f4f9ff');
+  for (const [x, h] of tall ? [[4, 24], [W - 3, 28]] : [[cx - 134, 34], [cx - 122, 24], [cx + 76, 24], [cx + 136, 34], [cx - 150, 30], [cx + 150, 34]]) pine(x, base - 2, h, '#17405a', '#f4f9ff');
   // House
   const by = base, log = '#6e4636';
   dot(g, hx, by - 21, log, 48, 21); for (let y = by - 19; y < by; y += 3) dot(g, hx, y, '#57352a', 48, 1); dot(g, hx + 43, by - 21, '#57352a', 5, 21);
@@ -693,7 +665,7 @@ function buildFinale() {
   dot(g, hx + 19, by - 16, '#f4e6d0', 10, 16); dot(g, hx + 20, by - 15, '#1f5a50', 8, 15); dot(g, hx + 26, by - 7, '#ffd76a'); sprite(g, ['.gg.', 'g..g', 'g..g', '.rr.'], hx + 22, by - 13, { g: '#4fae7c', r: '#d8404c' }); dot(g, hx + 17, by - 1, '#f7fbff', 14, 2);
   S.windows = [[hx + 9, by - 11], [hx + 36, by - 11]];
   // Tree
-  const th = 50, ty = by - 5 - th; S.lamps = []; dot(g, tx - 2, by - 6, '#573628', 4, 7);
+  const th = S.th, ty = by - 5 - th; S.lamps = []; dot(g, tx - 2, by - 6, '#573628', 4, 7);
   for (let i = 0; i < th; i++) { const p = i % 10, q = Math.round(1 + i * 0.29 + p * 0.55); for (let x = -q; x <= q; x++) { if (p === 9 && (x + q) % 4 > 1) continue; const v = x / q * 0.55 + 0.45 + p / 10 * 0.2, n = dither(tx + x + 64, ty + i); dot(g, tx + x, ty + i, p > 6 && x < -q + 2 + (9 - p) * 2 + 3 ? '#f4f9ff' : p === 8 && x > q - 4 ? '#b9cfeb' : v < n * 0.8 ? '#3a8a70' : v < 0.45 + n * 0.5 ? '#1c5c55' : '#123f48'); } }
   for (let k = 0; k < 26; k++) { const i = 6 + Math.floor(Math.sqrt(r()) * (th - 9)), q = i * 0.29 + (i % 10) * 0.4 - 1; S.lamps.push([Math.round(tx + (r() * 2 - 1) * q), ty + i, ['#ff5d62', '#ffd76a', '#9fe0ff', '#fff4dc'][k % 4], r() * 6.28]); }
   for (let k = 0; k < 14; k++) S.lamps.push([hx - 3 + k * 4, by - 19 + (k % 2), ['#ffd76a', '#ff5d62', '#9fe0ff', '#8df0b0'][k % 4], k]);
@@ -702,29 +674,56 @@ function buildFinale() {
   const box2 = (x, y, w, h, a, b) => { dot(g, x, y - h, a, w, h); dot(g, x, y - h, mul(a, 1.25), w, 2); dot(g, x + w - 2, y - h, mul(a, 0.8), 2, h); dot(g, x + (w >> 1), y - h, b, 2, h); dot(g, x + (w >> 1) - 2, y - h - 2, b, 2, 2); dot(g, x + (w >> 1) + 2, y - h - 2, b, 2, 2); };
   box2(tx - 17, by + 2, 11, 9, '#c8384a', '#ffe3b0'); box2(tx + 5, by + 2, 9, 11, '#35598f', '#ffd76a'); box2(tx - 5, by + 4, 9, 6, '#e8b04a', '#fff4dc'); box2(tx + 15, by + 4, 8, 6, '#3b8f66', '#ffe3b0');
   // Reindeer supper: two share the hay, one keeps watch where there is room
-  const fx = tall ? cx - 26 : cx - 86, fy = tall ? by + 25 : by + 4; dot(g, fx - 6, fy - 3, '#d9a84e', 13, 4); dot(g, fx - 4, fy - 5, '#f0c870', 9, 2); dot(g, fx - 2, fy - 6, '#f7dc96', 4, 1);
-  S.herd = [[fx - 24, fy, false, 0], [fx + 4, fy, true, 2]]; S.guard = tall ? [cx + 26, by + 25] : [cx + 70, by + 4];
+  const fx = tall ? cx - 28 : cx - 102, fy = by + (tall ? 11 : 6); dot(g, fx - 6, fy - 3, '#d9a84e', 13, 4); dot(g, fx - 4, fy - 5, '#f0c870', 9, 2); dot(g, fx - 2, fy - 6, '#f7dc96', 4, 1);
+  S.herd = [[fx - 24, fy, false, 0], [fx + 4, fy, true, 2]]; S.guard = tall ? [cx + 30, by + 11] : [cx - 70, by + 5];
+  S.table = tall ? [cx + 2, H - 5] : [cx + 102, H - 4]; layTable(g, ...S.table);
+}
+// A feast in the snow: wine, candles, roast, cake and fruit on a white cloth
+const CANDLES = [[-11, -33], [-6, -37], [-1, -33], [-28, -26], [30, -26]];
+function layTable(g, x, y) {
+  const box = (a, b, c, w = 1, h = 1) => dot(g, x + a, y + b, c, w, h), art = (rows, a, b, pal) => sprite(g, rows, x + a, y + b, pal);
+  for (let j = -2; j < 3; j++) for (let i = -34; i < 34; i++) if (0.6 - Math.abs(j) * 0.15 > dither(x + i, y + j)) box(i, j, '#7f9ccb');
+  box(-30, -16, '#ffffff', 60, 3); for (let i = -30; i < 30; i++) { const f = (i + 30) % 7; box(i, -13, f === 0 ? '#aebfdd' : f > 4 ? '#cfdcf0' : '#e9f0fb', 1, 11 + (f > 1 && f < 5 ? 1 : 0)); }
+  box(-30, -4, '#d8404c', 60, 1); box(-30, -2, '#d8404c', 60, 1); for (let i = -28; i < 30; i += 7) box(i, -3, '#ffd76a', 2, 1);
+  box(-9, -16, '#c8384a', 18, 13); box(-9, -4, '#ffd76a', 18, 1); box(-9, -16, '#e0586a', 18, 1);
+  for (const a of [-23, 13]) for (let i = 0; i < 11; i++) box(a + i, -12 + Math.round(Math.sin(i / 10 * Math.PI) * 2), i === 5 ? '#ffd76a' : '#2f7d5b');
+  // Candelabra and two single candles
+  box(-7, -30, '#e8a83c', 2, 13); box(-11, -26, '#e8a83c', 11, 1); box(-12, -28, '#ffd76a', 3, 1); box(-2, -28, '#ffd76a', 3, 1); box(-8, -32, '#ffd76a', 4, 1); box(-9, -17, '#e8a83c', 6, 1);
+  for (const [a, b] of CANDLES) { box(a, b + 2, '#fff4dc', 1, Math.abs(a) > 20 ? 8 : 3); if (Math.abs(a) > 20) box(a - 1, -17, '#e8a83c', 3, 1); }
+  // Wine: a bottle and three glasses
+  art(['.rr.', '.rr.', '.gg.', '.gg.', 'gGgg', 'gGgg', 'gGgg', 'wwww', 'wrrw', 'wwww', 'gGgg', 'gGgg', 'gggg'], 7, -29, { r: '#c8384a', g: '#1c4a3c', G: '#4fae7c', w: '#fff0cf' });
+  for (const a of [-17, 3, 14]) art(['w...w', 'wrrrw', 'wrRrw', 'wrrrw', '.www.', '..w..', '..w..', '.www.'], a - 2, -24, { w: '#eaf5ff', r: '#a3213f', R: '#ec5a72' });
+  // Log cake and roast
+  art(['..r....', '.wwwww.', 'wwwwwww', 'cccccCC', 'cccccCy', 'ppppppp'], -26, -21, { r: '#ff5d62', w: '#ffffff', c: '#7a4630', C: '#a86a44', y: '#f0c890', p: '#dce8fa' });
+  art(['...bbbb....', '..bBBbbb...', '.bBbbbbbb.w', '.bbbbbbbbbw', 'gbbbbbbbbg.', 'wwwwwwwwwww'], 18, -21, { b: '#b8662c', B: '#eaa35a', g: '#3b8f66', w: '#dce8fa' });
 }
 function drawHome(t) {
   // Chimney smoke, drifting up and thinning out
   for (let k = 0; k < 13; k++) {
-    const u = (t * 0.085 + k / 13) % 1, q = 1.5 + u * 4.5, x = S.chimney[0] + Math.sin(u * 5 + t * 0.3) * 3 * u + u * u * (W < 185 ? 16 : 32), y = S.chimney[1] + 1 - u * (W < 185 ? 38 : 24);
+    const u = (t * 0.085 + k / 13) % 1, q = 1.5 + u * 4.5, x = S.chimney[0] + Math.sin(u * 5 + t * 0.3) * 3 * u + u * u * (S.tall ? 16 : 32), y = S.chimney[1] + 1 - u * (S.tall ? 38 : 24);
     ctx.globalAlpha = 0.6 * (1 - u) * Math.min(1, 0.4 + u * 9); for (let j = -Math.round(q); j <= q; j++) { const w = Math.round(Math.sqrt(Math.max(0, q * q - j * j))); dot(ctx, Math.round(x) - w, Math.round(y) + j, j < -q * 0.2 ? '#f2f7ff' : '#c4d5ec', w * 2 + 1, 1); }
   }
   ctx.globalAlpha = 1;
   for (const [x, y] of S.windows) halo(x, y, 13, 0.42 + Math.sin(t * 5 + x) * 0.03, 'rgba(255,200,110,.4)');
   for (const [x, y, c, ph] of S.lamps) { const b = 0.5 + 0.5 * Math.sin(t * 1.9 + ph); ctx.globalAlpha = 0.15 + b * 0.35; dot(ctx, x - 1, y, c, 3, 1); dot(ctx, x, y - 1, c, 1, 3); ctx.globalAlpha = 0.6 + b * 0.4; dot(ctx, x, y, b > 0.85 ? '#fffaf0' : c); } ctx.globalAlpha = 1;
+  CANDLES.forEach(([a, b], k) => {                                      // flames
+    const x = S.table[0] + a, y = S.table[1] + b, up = Math.sin(t * 11 + k * 2.1) > 0.2 ? 1 : 0; halo(x, y, 9, 0.4 + Math.sin(t * 7 + k) * 0.06, 'rgba(255,196,96,.4)');
+    dot(ctx, x, y - up, '#ff9a3c', 1, 2 + up); dot(ctx, x, y + 1, '#fff6c8'); if (up) dot(ctx, x, y, '#ffd76a');
+  });
   halo(S.star[0], S.star[1], 11, 0.5 + Math.sin(t * 1.4) * 0.12, 'rgba(255,224,140,.45)'); sprite(ctx, ['...y...', '...y...', 'yyywyyy', '.ywwwy.', '..yyy..', '.yy.yy.', '.y...y.'], S.star[0] - 3, S.star[1] - 4, { y: '#ffd76a', w: '#fff8e0' });
   const deer = (key, rows, x, y, flip) => { const w = 21; ctx.save(); if (flip) { ctx.translate(x + w, 0); ctx.scale(-1, 1); } else ctx.translate(x, 0); sprite(ctx, rows, 0, y - rows.length, key === 'red' ? { ...PAL, n: '#ff4a4a' } : PAL); ctx.restore(); };
   for (const [x, y, flip, ph] of S.herd) { ctx.globalAlpha = 0.25; dot(ctx, x + 1, y, '#35598f', 18, 1); ctx.globalAlpha = 1; const chew = Math.sin(t * 6 + ph) > 0 && Math.sin(t * 0.7 + ph) > -0.6; deer('', chew ? [...DEER_LOW.slice(0, 5), '.bb.d....bb.d.bbbbbn.', '.b..d....b..d..bll...', ...DEER_LOW.slice(7)] : DEER_LOW, x, y, flip); }
   { const [x, y] = S.guard, nod = Math.sin(t * 0.9) > 0.5 ? 1 : 0; ctx.globalAlpha = 0.25; dot(ctx, x + 1, y, '#35598f', 16, 1); ctx.globalAlpha = 1; deer('', DEER_BODY, x, y, true); deer('red', DEER_HEAD, x, y - 8 + nod, true); }
 }
 let rockets = [];
-function drawFinale(t, dt) {
+function drawScenery() {
   ctx.drawImage(S.dawn, 0, 0);
   for (const s of S.stars) { const b = Math.sin(time * s.sp + s.ph); ctx.globalAlpha = (0.5 + b * 0.4) * (1 - s.y / (H * 0.6)); dot(ctx, s.x, s.y, '#fff4dc'); if (s.big && b > 0.4) { dot(ctx, s.x - 1, s.y, '#fff4dc', 3, 1); dot(ctx, s.x, s.y - 1, '#fff4dc', 1, 3); } } ctx.globalAlpha = 1;
   drawHome(time);
-  drawRain(dt, 'snow', clamp(1.1 - t * 0.12, 0.4, 1), true);
+}
+function drawFinale(t, dt) {
+  drawScenery();
+  drawRain(dt, clamp(1.1 - t * 0.12, 0.4, 1));
   // Fireworks at the edges, once the words are up
   if (!still && t > S.msgDone && Math.random() < dt * 0.8) { const x = (Math.random() < 0.5 ? Math.random() * 0.3 : 0.7 + Math.random() * 0.3) * W, y = H * (0.06 + Math.random() * 0.36), col = [['#ffd76a', '#fff4dc'], ['#b9d4f5', '#ffffff'], ['#9fe0ff', '#ffffff']][Math.floor(Math.random() * 3)]; for (let k = 0; k < 34; k++) { const a = k / 34 * 6.283, v = (k % 2 ? 24 : 14) + Math.random() * 4; rockets.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, color: col[k % 2] }); } }
   rockets = rockets.filter(p => (p.life += dt) < 1.9); for (const p of rockets) { p.vx *= 1 - dt * 1.3; p.vy = p.vy * (1 - dt * 1.3) + 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; ctx.globalAlpha = clamp((1.9 - p.life) * 0.8, 0, 1); dot(ctx, Math.round(p.x), Math.round(p.y), p.color); } ctx.globalAlpha = 1;
@@ -745,14 +744,14 @@ function drawFinale(t, dt) {
 /* ───────────── Digits, snow, sparks ───────────── */
 const glyph = () => Math.random() < 0.14 ? 10 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * 10);
 const newStream = x => ({ x, len: 5 + Math.floor(Math.random() * 9), y: -Math.random() * H * 0.9 - 6, v: 16 + Math.random() * 30, far: Math.random() < 0.55 ? 2 : 0, g: Array.from({ length: Math.ceil(H / 6) + 2 }, glyph) });
-function drawRain(dt, mood, strength, words) {
+function drawRain(dt, strength) {                                      // only over the last picture
   const { box: q } = S;
   for (let i = 0; i < S.rain.length; i++) {
     const s = S.rain[i]; s.y += s.v * dt; const head = Math.floor(s.y / 6); if (Math.random() < 0.12) s.g[Math.floor(Math.random() * s.g.length)] = glyph();
-    if (strength > 0.05) for (let k = 0; k < s.len; k++) {
+    for (let k = 0; k < s.len; k++) {
       const row = head - k, y = row * 6; if (row < 0 || y > H) continue;
-      const tone = words || strength > 0.5 ? Math.min(SHADES.length - 1, s.far + (k === 0 ? 0 : 1 + Math.floor(k / s.len * 5.5))) : 0; let a = strength * (words ? clamp(1.2 - y / H * 1.6, 0, 1) : (1 - k / s.len) * (s.far ? 0.6 : 1)); if (words && y > q.y0 - 5 && y < q.y1 && Math.abs(s.x + 1 - W / 2) < q.half) a *= 0.22;
-      ctx.globalAlpha = a; ctx.drawImage(atlas[mood], s.g[row % s.g.length] * 3, tone * 5, 3, 5, s.x, y, 3, 5);
+      const tone = Math.min(SHADES.length - 1, s.far + (k === 0 ? 0 : 1 + Math.floor(k / s.len * 5.5))); let a = strength * clamp(1.2 - y / H * 1.6, 0, 1); if (y > q.y0 - 5 && y < q.y1 && Math.abs(s.x + 1 - W / 2) < q.half) a *= 0.22;
+      ctx.globalAlpha = a; ctx.drawImage(atlas.snow, s.g[row % s.g.length] * 3, tone * 5, 3, 5, s.x, y, 3, 5);
     }
     if ((head - s.len) * 6 > H) S.rain[i] = newStream(s.x);
   }
@@ -775,24 +774,24 @@ function halo(x, y, radius, strength, color) { ctx.fillStyle = color; for (let j
 let W, H, P, S = null;
 function gradient(ramp) { const c = layer(W, H), g = c.getContext('2d'); for (let y = 0; y < H; y++) { const v = (y / H) ** 1.35 * (ramp.length - 1); for (let x = 0; x < W; x++) dot(g, x, y, ramp[Math.min(ramp.length - 1, Math.floor(v) + (v % 1 > dither(x, y) ? 1 : 0))]); } return c; }
 function build() {
-  const vw = innerWidth, vh = innerHeight; P = Math.max(2, Math.floor(Math.min(vw / (vw < vh ? 116 : 280), vh / 165))); const w = Math.ceil(vw / P), h = Math.ceil(vh / P); canvas.style.width = w * P + 'px'; canvas.style.height = h * P + 'px'; if (S && w === W && h === H) return;
-  W = canvas.width = w; H = canvas.height = h; S = { F: board(W, H, 0, 0), top: Math.round(H * 0.7) }; S.image = new ImageData(new Uint8ClampedArray(S.F.px.buffer), W, H);
+  const vw = innerWidth, vh = innerHeight; P = Math.max(2, Math.floor(Math.min(vw / (vw < vh ? 116 : 280), vh / (vw < vh ? 205 : 165)))); const w = Math.ceil(vw / P), h = Math.ceil(vh / P); canvas.style.width = w * P + 'px'; canvas.style.height = h * P + 'px'; if (S && w === W && h === H) return;
+  W = canvas.width = w; H = canvas.height = h; S = { F: board(W, H, 0, 0), tall: W < 240 }; S.th = S.tall && H < 240 ? 40 : 50; S.base = H - (S.tall ? (H < 240 ? 44 : 52) : 18); S.top = S.tall ? S.base - S.th - 14 : Math.round(H * 0.68); S.image = new ImageData(new Uint8ClampedArray(S.F.px.buffer), W, H);
   const r = rng(24); S.stars = Array.from({ length: Math.round(W * H / 700) }, () => ({ x: Math.floor(r() * W), y: Math.floor(r() * H * 0.6), ph: r() * 6.28, sp: 0.6 + r() * 1.6, big: r() < 0.12 }));
   S.flakes = Array.from({ length: Math.round(W * H / 620) }, () => ({ x: Math.random() * W, y: Math.random() * H, v: 7 + Math.random() * 13, ph: Math.random() * 6.28 }));
   buildTitle(); S.rain = still ? [] : Array.from({ length: Math.ceil(W / 5) }, (_, i) => newStream(i * 5 + 1));
   S.night = gradient(['#0a0e24', '#0e1531', '#141d42', '#1d2954', '#2b3868', '#3f497b']); const d = gradient(['#140f2e', '#21173f', '#35204f', '#542c5e', '#7c3d64', '#a85a62', '#d98058']); S.dusk = new Uint32Array(d.getContext('2d').getImageData(0, 0, W, H).data.buffer);
-  buildFinale(); buildDinner(); if (!still) PLACES.forEach((_, i) => buildPlace(i));
+  buildFinale(); S.room = layer(W, H); if (!still) PLACES.forEach((_, i) => buildPlace(i));
 }
 const flush = () => ctx.putImageData(S.image, 0, 0);
 
 /* ───────────── The film ───────────── */
 const CUT = []; let clock = 0; for (const p of PLACES) { CUT.push(clock); clock += p.len; }
-const TOWER = clock, FINALE = TOWER + 13.5, TRIP = 2.5;
-let time = 0, showT = -1, last = 0, hoed = -1, scene = 'gate', ghost = null, ghostAt = 0, ghostLen = 1;
+const TOWER = clock, FINALE = TOWER + 8, TRIP = 2.5;
+let time = 0, showT = -1, last = 0, hoed = -1, scene = 'gate', ghost = null, ghostAt = 0;
 function drawGate(t) {
   ctx.drawImage(S.night, 0, 0); for (const s of S.stars) { ctx.globalAlpha = 0.5 + Math.sin(t * s.sp + s.ph) * 0.35; dot(ctx, s.x, s.y, '#dfe9ff'); } ctx.globalAlpha = 1;
   const cx = Math.round(W / 2), y = Math.round(H * 0.5), beat = t % 2.4, hop = beat < 0.5 ? Math.round(Math.sin(beat / 0.5 * Math.PI) * 4) : 0, tilt = beat > 0.6 && beat < 1.1 ? Math.round(Math.sin(beat * 40)) : 0;
-  drawRain(1 / 30, 'snow', 0.55, false); drawFlakes(1 / 30, 'snow', false); halo(cx, y - 4, 32, 0.5 + Math.sin(t * 2) * 0.08, 'rgba(255,215,106,.35)');
+  drawFlakes(1 / 30, 'snow', false); halo(cx, y - 4, 32, 0.5 + Math.sin(t * 2) * 0.08, 'rgba(255,215,106,.35)');
   const x = cx - 15 + tilt, top = y - 12 - hop;
   dot(ctx, x, top + 6, '#c23b4b', 30, 20); dot(ctx, x + 22, top + 6, '#a02c40', 8, 20); dot(ctx, x - 2, top, '#d8505c', 34, 7); dot(ctx, x - 2, top + 6, '#8c2438', 34, 1); dot(ctx, x + 12, top, '#ffd76a', 6, 26); dot(ctx, x + 16, top, '#e8a83c', 2, 26);
   sprite(ctx, ['.yyyy....yyyy.', 'yYYyyy..yyyYYy', 'yY..yyyyyy..Yy', '.yyyyyYYyyyyy.', '...yyyYYyyy...'], x + 8, top - 5, PAL);
@@ -800,18 +799,18 @@ function drawGate(t) {
 }
 function render(dt) {
   const T = showT, now = T < 0 ? 'gate' : T < TOWER ? 'place' : T < FINALE ? 'tower' : 'finale';
-  if (now !== scene) { if (now !== 'gate') { ghost = ctx.getImageData(0, 0, W, H); ghostAt = time; ghostLen = now === 'finale' ? 2.6 : 1; } scene = now; }
+  if (now !== scene) { if (now === 'place' || now === 'tower') { ghost = ctx.getImageData(0, 0, W, H); ghostAt = time; } if (now === 'tower') S.rain = S.rain.map(s => newStream(s.x)); scene = now; }
   if (now === 'gate') drawGate(time);
   else if (now === 'place') {
     let i = PLACES.length - 1; while (T < CUT[i]) i--; const p = PLACES[i], l = T - CUT[i], trip = CUT.findIndex((c, k) => k && Math.abs(T - c) < TRIP);
     drawPlace(i, l, time); const cover = Math.max(1 - ease((l - 0.7) / 1.7), i < PLACES.length - 1 ? ease((l - p.len + 2.3) / 1.7) : 0); drawClouds(S.F, cover, time);
     let at = null, u = 0; if (trip > 0) { u = (T - CUT[trip] + TRIP) / (2 * TRIP); at = drawSleigh(S.F, time, u); if (hoed < trip && u > 0.3) { hoed = trip; sound.santa(); } }
-    flush(); drawRain(dt, p.mood, 0.46 * (1 - cover), false); if (cover < 0.9) drawFlakes(dt, p.mood, false);
+    flush(); if (cover < 0.9) drawFlakes(dt, p.mood, false);
     if (at) [0, 1, 2].forEach(k => { if (u > 0.33 + k * 0.08 && u < 0.72) { let q = at[0] - 14 + k * 13; for (const ch of 'HO') { sprite(ctx, TINY[ch], q + 1, at[1] - 47 - k * 6, { '#': '#35467e' }); sprite(ctx, TINY[ch], q, at[1] - 48 - k * 6, { '#': '#d8304c' }); q += 4; } } });
-  } else if (now === 'tower') { sound.play('silent'); drawTower(T - TOWER, time); }
+  } else if (now === 'tower') { sound.play('silent'); drawTower(T - TOWER, time, dt); }
   else { sound.play('silent'); drawFinale(T - FINALE, dt); if (hoed < 9 && T - FINALE > S.msgDone + 0.4) { hoed = 9; sound.chime(); againBtn.hidden = false; } }
   if (ghost) {                                                         // dissolve through a dither pattern, bottom first
-    const u = (time - ghostAt) / ghostLen; if (u >= 1 || ghost.width !== W || ghost.height !== H) ghost = null;
+    const u = time - ghostAt; if (u >= 1 || ghost.width !== W || ghost.height !== H) ghost = null;
     else { const f = ctx.getImageData(0, 0, W, H), a = new Uint32Array(f.data.buffer), b = new Uint32Array(ghost.data.buffer); for (let y = 0; y < H; y++) { const e = u * 2 - (1 - y / H); for (let x = 0; x < W; x++) if (e < dither(x, y)) a[y * W + x] = b[y * W + x]; } ctx.putImageData(f, 0, 0); }
   }
   drawSparks(dt);
